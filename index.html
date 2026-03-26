@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Al-Waraqat Interactive Tree - Usuli Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Cinzel:wght@400;600&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Professional Forest & Sage Green Palette */
+            --green: #1a3c2b;       
+            --green-mid: #2c6347;   
+            --green-light: #9cb8aa; 
+            --green-pale: #e6eee9;  
+            --bg: #f4f7f5;          
+            --border: #c4d4cc;
+            --text: #17211c;
+            --accent: #d4af37;      
+            --accent-hover: #bda036;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        html { scroll-behavior: smooth; }
+        
+        body { 
+            background: var(--bg); 
+            font-family: 'Source Sans 3', sans-serif; 
+            color: var(--text); 
+            line-height: 1.5; 
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- Header & Controls --- */
+        header { 
+            text-align: center; 
+            padding: 2rem 1rem; 
+            background: #fff; 
+            border-bottom: 3px solid var(--green-mid);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            position: -webkit-sticky; 
+            position: sticky;
+            left: 0;
+            top: 0;
+            z-index: 100;
+        }
+        .main-title { font-family: 'Cinzel', serif; font-size: 2.2rem; color: var(--green); letter-spacing: .08em; line-height: 1.2;}
+        
+        .controls { 
+            display: flex; justify-content: center; gap: 1rem; padding: 1rem; 
+            background: #fff; border-bottom: 1px solid var(--border); 
+            position: -webkit-sticky; 
+            position: sticky; 
+            left: 0; 
+            z-index: 99;
+        }
+        .btn { 
+            font-family: 'Cinzel', serif; font-size: .8rem; font-weight: 600;
+            padding: .6rem 1.4rem; border: 1px solid var(--green-mid); 
+            background: #fff; color: var(--green); border-radius: 6px; cursor: pointer; 
+            transition: all 0.2s ease;
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+        .btn:hover { background: var(--green); color: #fff; border-color: var(--green); }
+
+        /* --- DESKTOP Vertical Tree Diagram CSS --- */
+        .tree-wrapper {
+            padding: 3rem 1rem 6rem 1rem; /* Extra padding for bottom scrolling */
+            overflow-x: auto; 
+            min-height: 80vh;
+            display: flex;
+            justify-content: center; 
+        }
+
+        .tree ul {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            padding-top: 20px;
+            position: relative;
+            list-style-type: none;
+            gap: 10px; 
+            /* Smooth expand/collapse logic */
+            max-height: 8000px; /* Safe upper limit for mobile expansion */
+            opacity: 1;
+            visibility: visible;
+            transition: max-height 0.4s ease-in-out, opacity 0.3s ease-in-out, padding 0.3s ease, margin 0.3s ease;
+            overflow: hidden;
+            transform-origin: top;
+        }
+
+        .tree li {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            padding: 20px 10px 0 10px;
+        }
+
+        /* Connecting Lines (Desktop) */
+        .tree li::before, .tree li::after {
+            content: ''; position: absolute; top: 0; background: var(--green-light);
+            transition: opacity 0.3s ease;
+        }
+        .tree li::before { left: 0; width: 100%; height: 2px; }
+        .tree li:first-child::before { left: 50%; width: 50%; }
+        .tree li:last-child::before { width: 50%; }
+        .tree li:only-child::before { display: none; }
+        .tree li::after { left: 50%; width: 2px; height: 20px; transform: translateX(-50%); }
+        .tree li:only-child::after { display: none; }
+        .tree li:only-child { padding-top: 0; }
+
+        .tree ul::before {
+            content: ''; position: absolute; top: 0; left: 50%; width: 2px; height: 20px; 
+            background: var(--green-light); transform: translateX(-50%);
+        }
+        .tree > ul::before { display: none; }
+        .tree > ul { padding-top: 0; }
+        .tree > ul > li { padding-top: 0; }
+
+        .has-children > .node::after {
+            content: ''; position: absolute; bottom: -20px; left: 50%; width: 2px; height: 20px; 
+            background: var(--green-light); transform: translateX(-50%); z-index: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        /* --- The Nodes (Boxes) --- */
+        .node {
+            position: relative;
+            padding: 14px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            min-width: 240px;
+            max-width: 280px;
+            flex-shrink: 0; 
+            z-index: 10;
+            text-align: center;
+            margin-bottom: 20px; 
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Make parent nodes clickable */
+        .has-children { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .has-children:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+        
+        /* Prevent leaf nodes from being treated like buttons */
+        .node-leaf { cursor: default; user-select: text; }
+        .node-leaf:hover { transform: none; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
+
+        .node-root {
+            background: var(--green); color: var(--accent); border: 2px solid var(--accent);
+            font-family: 'Cinzel', serif; font-size: 1.4rem; font-weight: 600;
+        }
+        .node-pillar {
+            background: var(--green-mid); color: #fff; border: 2px solid var(--green);
+            font-family: 'Cinzel', serif; font-size: 1.1rem; font-weight: 600; line-height: 1.3;
+        }
+        .node-chapter {
+            background: var(--green-pale); color: var(--green); border: 1px solid var(--green-light);
+            font-weight: 600; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .node-leaf {
+            background: #fff; color: var(--text); border: 1px solid var(--border);
+            font-size: 0.9rem; font-family: 'Source Sans 3', sans-serif; text-align: left; 
+        }
+
+        .leaf-title {
+            color: var(--green-mid); font-weight: 600; font-size: 0.85rem; text-transform: uppercase;
+            margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 4px; text-align: center;
+        }
+        .leaf-bullet { margin-bottom: 8px; padding-left: 10px; text-indent: -10px; }
+        .leaf-bullet:last-child { margin-bottom: 0; }
+        .leaf-bullet strong { color: var(--green-mid); font-weight: 600; }
+        .leaf-bullet i { color: #556; }
+
+        /* --- Toggle Buttons --- */
+        .toggle-btn {
+            position: absolute; bottom: -14px; left: 50%; width: 28px; height: 28px;
+            background: var(--accent); color: var(--green); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; 
+            font-weight: bold; font-size: 18px; line-height: 1; z-index: 20;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
+            transition: transform 0.2s, background 0.2s; 
+            transform: translateX(-50%);
+            border: 2px solid #fff;
+            pointer-events: none; /* Let the parent .node handle the click */
+        }
+        .has-children:hover .toggle-btn { transform: translateX(-50%) scale(1.1); background: var(--accent-hover); }
+        .toggle-btn::before { content: '−'; position: relative; top: -1px; }
+        
+        /* Collapsed State Styles - Smooth transitions */
+        .collapsed > ul { 
+            max-height: 0 !important; 
+            opacity: 0 !important; 
+            visibility: hidden;
+            padding-top: 0 !important; 
+            margin-top: 0 !important;
+            pointer-events: none;
+        }
+        .collapsed > .node::after { opacity: 0; }
+        .collapsed > .node > .toggle-btn::before { content: '+'; top: 0; }
+        .collapsed > .node > .toggle-btn { background: #fff; border: 2px solid var(--accent); color: var(--accent); }
+
+        /* =========================================================
+           MOBILE RESPONSIVE DESIGN
+           ========================================================= */
+        @media (max-width: 950px) {
+            .tree-wrapper { padding: 1.5rem 1rem; justify-content: flex-start; overflow-x: hidden; }
+            
+            .tree ul { flex-direction: column; padding-top: 0; gap: 0; align-items: flex-start; }
+            .tree li { padding: 0; align-items: flex-start; width: 100%; margin-bottom: 10px; }
+            
+            .tree li::before, .tree li::after, .tree ul::before, .has-children > .node::after { display: none !important; }
+            
+            /* Mobile Trunk Line */
+            .tree ul ul {
+                border-left: 2px solid var(--green-light);
+                margin-left: 20px;
+                padding-left: 20px;
+                padding-top: 10px;
+                width: calc(100% - 20px);
+                transition: max-height 0.3s ease-in-out, opacity 0.25s ease-in-out, padding 0.3s ease;
+            }
+            .collapsed > ul { border-left-color: transparent !important; }
+            
+            /* Mobile Branch Line */
+            .tree ul ul > li::before {
+                content: ''; position: absolute; top: 24px; left: -20px; 
+                width: 20px; height: 2px; background: var(--green-light); 
+                display: block !important;
+            }
+
+            .tree > ul { margin-left: 0; padding-left: 0; width: 100%; }
+            .tree > ul > li { margin-bottom: 0; }
+            
+            .node { width: 100%; max-width: 100%; min-width: auto; text-align: left; margin-bottom: 15px; }
+            .node-root { text-align: center; }
+            .leaf-title { text-align: left; }
+            
+            .toggle-btn { bottom: auto; top: 50%; left: auto; right: 15px; transform: translateY(-50%); }
+            .has-children:hover .toggle-btn { transform: translateY(-50%) scale(1.1); }
+            
+            .node-root .toggle-btn { top: auto; bottom: -14px; left: 50%; right: auto; transform: translateX(-50%); }
+            .node-root.has-children:hover .toggle-btn { transform: translateX(-50%) scale(1.1); }
+            
+            .node-pillar, .node-chapter { padding-right: 55px; } /* Leave room for the button */
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="main-title">Kitab al-Waraqat</div>
+    <p style="margin-top:5px; font-size:0.85rem; color:#6b7f95;">Responsive Usuli Edition • Imam al-Juwayni</p>
+</header>
+
+<div class="controls">
+    <button class="btn" onclick="toggleAll(true)">Expand All</button>
+    <button class="btn" onclick="toggleAll(false)">Collapse All</button>
+</div>
+
+<div class="tree-wrapper">
+    <div class="tree">
+        <ul>
+            <li>
+                <div class="node node-root has-children" onclick="toggleNode(this)">
+                    Kitab al-Waraqat
+                    <div class="toggle-btn"></div>
+                </div>
+                <ul>
+                    
+                    <li>
+                        <div class="node node-pillar has-children" onclick="toggleNode(this)">
+                            I. Al-Ahkam<br><small>(The Rulings & Epistemology)</small>
+                            <div class="toggle-btn"></div>
+                        </div>
+                        <ul>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Muqaddimat (Definitions)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-bullet"><strong>Al-Asl:</strong> That upon which others are built.</div>
+                                            <div class="leaf-bullet"><strong>Al-Far':</strong> That which is built upon something else.</div>
+                                            <div class="leaf-bullet"><strong>Fiqh:</strong> Knowledge of Shari'ah rulings whose path is <i>Ijtihad</i>.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Aqsam al-Ahkam (Divisions of Rulings)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Al-Hukm al-Taklifi (Defining Rulings)</div>
+                                            <div class="leaf-bullet"><strong>1. Al-Wajib:</strong> Rewarded for doing / Punished for leaving.</div>
+                                            <div class="leaf-bullet"><strong>2. Al-Mandub:</strong> Rewarded for doing / Not punished for leaving.</div>
+                                            <div class="leaf-bullet"><strong>3. Al-Muharram:</strong> Rewarded for leaving / Punished for doing.</div>
+                                            <div class="leaf-bullet"><strong>4. Al-Makruh:</strong> Rewarded for leaving / Not punished for doing.</div>
+                                            <div class="leaf-bullet"><strong>5. Al-Mubah:</strong> Neither rewarded nor punished.</div>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Al-Hukm al-Wad'i (Declaratory Rulings)</div>
+                                            <div class="leaf-bullet"><strong>6. Al-Sahih:</strong> Valid; it fulfills the obligation and counts.</div>
+                                            <div class="leaf-bullet"><strong>7. Al-Batil:</strong> Invalid; it fails to fulfill the obligation and does not count.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Idrakat (Perceptions)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">The 4 Perceptions</div>
+                                            <div class="leaf-bullet"><strong>1. Al-'Ilm:</strong> Certainty; knowing a thing exactly as it is.</div>
+                                            <div class="leaf-bullet"><strong>2. Al-Jahl:</strong> Ignorance; visualizing a thing contrary to reality.</div>
+                                            <div class="leaf-bullet"><strong>3. Al-Zhann:</strong> Probability; favoring one of two possibilities.</div>
+                                            <div class="leaf-bullet"><strong>4. Al-Shakk:</strong> Doubt; equal hesitation between two possibilities.</div>
+                                            <div class="leaf-title" style="margin-top: 12px;">Tools of Reasoning</div>
+                                            <div class="leaf-bullet"><strong>Dalil:</strong> Evidence guiding to the sought object.</div>
+                                            <div class="leaf-bullet"><strong>Nadhar:</strong> Reasoning/thinking about the object.</div>
+                                            <div class="leaf-bullet"><strong>Istidlal:</strong> The process of seeking out the evidence.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+
+                    <li>
+                        <div class="node node-pillar has-children" onclick="toggleNode(this)">
+                            II. Dalalah al-Alfaz<br><small>(The Implications of Words)</small>
+                            <div class="toggle-btn"></div>
+                        </div>
+                        <ul>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Aqsam al-Kalam
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Components & Usage</div>
+                                            <div class="leaf-bullet"><strong>Components:</strong> Ism (Noun), Fi'l (Verb), Harf (Particle).</div>
+                                            <div class="leaf-bullet"><strong>Haqiqah:</strong> Literal usage.</div>
+                                            <div class="leaf-bullet"><strong>Majaz:</strong> Figurative usage. Done via <i>Ziyadah</i>, <i>Nuqsan</i>, <i>Naql</i>, or <i>Isti'arah</i>.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Angle 1: Method of Indication
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Mantuq vs. Mafhum</div>
+                                            <div class="leaf-bullet"><strong>Al-Mantuq (The Spoken):</strong> The ruling is derived directly from the explicit stated words.</div>
+                                            <div class="leaf-bullet"><strong>Al-Mafhum (The Understood):</strong> The ruling derived from what is logically unstated.</div>
+                                            <div class="leaf-bullet"><strong>— Mafhum al-Muwafaqah:</strong> The unstated ruling <i>matches</i> the stated ruling (Implied Agreement).</div>
+                                            <div class="leaf-bullet"><strong>— Mafhum al-Mukhalafah:</strong> The unstated ruling <i>opposes</i> the stated ruling (Implied Divergence).</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Angle 2: Scope & Applicability
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Al-'Aam & Al-Khaas</div>
+                                            <div class="leaf-bullet"><strong>Al-'Aam (General):</strong> Covers everything in its category without limits.</div>
+                                            <div class="leaf-bullet"><strong>Al-Khaas (Specific):</strong> Restricted to certain individuals/things.</div>
+                                            <div class="leaf-bullet"><strong>Takhsees:</strong> The Usuli process of restricting a general text using specific evidence (Muttasil or Munfasil).</div>
+                                            <div class="leaf-title" style="margin-top: 12px;">Al-Mutlaq & Al-Muqayyad</div>
+                                            <div class="leaf-bullet"><strong>Al-Mutlaq (Absolute):</strong> Generic essence with no qualifying attributes.</div>
+                                            <div class="leaf-bullet"><strong>Al-Muqayyad (Restricted):</strong> Essence tied to a specific qualifying attribute.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Angle 3: Degree of Clarity
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Al-Mujmal & Al-Mubayyan</div>
+                                            <div class="leaf-bullet"><strong>Al-Nass:</strong> Unequivocal; text with only one exact meaning.</div>
+                                            <div class="leaf-bullet"><strong>Al-Zhahir:</strong> The apparent, obvious meaning.</div>
+                                            <div class="leaf-bullet"><strong>Al-Mujmal (Ambiguous):</strong> Unclear text requiring external explanation to be acted upon.</div>
+                                            <div class="leaf-bullet"><strong>Al-Mubayyan (Clarified):</strong> Text that is clear, or an ambiguous text that has been explained (Bayan).</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Amr wa Al-Nahy
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Commands & Prohibitions</div>
+                                            <div class="leaf-bullet"><strong>Al-Amr (Command):</strong> Dictates <i>Wujub</i> (Obligation). Does not necessitate immediate action (<i>Fawr</i>) or repetition (<i>Takrar</i>) unless specified.</div>
+                                            <div class="leaf-bullet"><strong>Al-Nahy (Prohibition):</strong> Dictates <i>Tahrim</i> (Forbidden) and necessitates the invalidity (<i>Fasad</i>) of the prohibited act.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+
+                    <li>
+                        <div class="node node-pillar has-children" onclick="toggleNode(this)">
+                            III. Al-Adillah<br><small>(The Evidences & Sources)</small>
+                            <div class="toggle-btn"></div>
+                        </div>
+                        <ul>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    1. Af'al & Akhbar (Sunnah)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Af'al al-Rasul (Actions)</div>
+                                            <div class="leaf-bullet"><strong>Qurbah/Ta'ah:</strong> Acts of worship (Ummah follows).</div>
+                                            <div class="leaf-bullet"><strong>Khassah bihi:</strong> Specific to Him (Ummah does not follow).</div>
+                                            <div class="leaf-bullet"><strong>Iqrar:</strong> Tacit Approval (Proves permissibility).</div>
+                                            <div class="leaf-title" style="margin-top: 12px;">Al-Akhbar (Reports)</div>
+                                            <div class="leaf-bullet"><strong>Mutawatir:</strong> Mass-transmitted; yields absolute certainty.</div>
+                                            <div class="leaf-bullet"><strong>Ahad (Musnad):</strong> Connected chain; Obligatory to act upon.</div>
+                                            <div class="leaf-bullet"><strong>Ahad (Mursal):</strong> Disconnected chain; Rejected. (Except: <i>Mursal</i> of Sa'id ibn al-Musayyib).</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    2. Al-Ijma' (Consensus)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Types of Consensus</div>
+                                            <div class="leaf-bullet"><strong>1. Qawli:</strong> Explicit speech of the Mujtahidin of an era.</div>
+                                            <div class="leaf-bullet"><strong>2. Fi'li:</strong> Collective action of the Mujtahidin.</div>
+                                            <div class="leaf-bullet"><strong>3. Sukuti:</strong> Silent agreement after a ruling spreads.</div>
+                                            <div class="leaf-bullet"><i>Note:</i> The saying of a single Companion (<i>Qawl al-Sahabi</i>) is not binding proof against another.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    3. Al-Qiyas (Analogy)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">The 4 Pillars of Qiyas</div>
+                                            <div class="leaf-bullet"><strong>1. Asl:</strong> The original case with a known textual ruling.</div>
+                                            <div class="leaf-bullet"><strong>2. Far':</strong> The new case lacking a text.</div>
+                                            <div class="leaf-bullet"><strong>3. 'Illah:</strong> The underlying effective cause shared by both.</div>
+                                            <div class="leaf-bullet"><strong>4. Hukm:</strong> The legal ruling transferred to the new case.</div>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">The 3 Types of Qiyas</div>
+                                            <div class="leaf-bullet"><strong>1. Qiyas al-'Illah:</strong> Analogy where the cause dictates the ruling directly (it is the undeniable motive).</div>
+                                            <div class="leaf-bullet"><strong>2. Qiyas al-Dalalah:</strong> Analogy of indication. The cause points to the ruling, but does not strictly dictate it.</div>
+                                            <div class="leaf-bullet"><strong>3. Qiyas al-Shabah:</strong> Analogy of resemblance. The new case resembles two original cases, so it is attached to the one it resembles the most.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Naskh (Abrogation)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Abrogation Types & Rules</div>
+                                            <div class="leaf-bullet">1. Abrogate Hukm (Ruling) 2. Abrogate Tilawah (Recitation) 3. Abrogate Both.</div>
+                                            <div class="leaf-bullet">Quran & Sunnah can abrogate each other.</div>
+                                            <div class="leaf-bullet"><i>Mutawatir</i> abrogates <i>Ahad</i>. (<i>Ahad</i> cannot abrogate <i>Mutawatir</i>).</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Ta'arud (Conflict of Evidences)
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Resolving Contradictions</div>
+                                            <div class="leaf-bullet"><strong>1. Jam' (Reconciliation):</strong> If possible, combine both texts.</div>
+                                            <div class="leaf-bullet"><strong>2. Tarjih (Preference):</strong> If reconciliation fails, favor the stronger evidence.</div>
+                                            <div class="leaf-bullet"><strong>3. Naskh (Abrogation):</strong> If dates are known, the later text abrogates the earlier.</div>
+                                            <div class="leaf-bullet"><strong>4. Tawaqquf (Suspension):</strong> If all else fails, withhold judgment.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+
+                    <li>
+                        <div class="node node-pillar has-children" onclick="toggleNode(this)">
+                            IV. Ijtihad & Taqlid<br><small>(Application & Adherence)</small>
+                            <div class="toggle-btn"></div>
+                        </div>
+                        <ul>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Ijtihad
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Striving for the Ruling</div>
+                                            <div class="leaf-bullet"><strong>Definition:</strong> Exhausting one's effort to reach the intended objective (a legal ruling).</div>
+                                            <div class="leaf-bullet">Every Mujtahid is correct in matters of ijtihad (according to some), or only one is correct but the mistaken one is still rewarded.</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li class="collapsed">
+                                <div class="node node-chapter has-children" onclick="toggleNode(this)">
+                                    Al-Mufti wa Al-Mustafti
+                                    <div class="toggle-btn"></div>
+                                </div>
+                                <ul>
+                                    <li>
+                                        <div class="node node-leaf">
+                                            <div class="leaf-title">Conditions</div>
+                                            <div class="leaf-bullet"><strong>Mufti (Mujtahid):</strong> Must know the sources of Shari'ah, principles of jurisprudence, Arabic language, Hadith sciences, and verses of rulings.</div>
+                                            <div class="leaf-bullet"><strong>Mustafti (Questioner):</strong> The layman who is obligated to follow (make Taqlid of) the Mufti.</div>
+                                            <div class="leaf-bullet"><strong>Taqlid:</strong> Accepting a statement without knowing its evidence. (A Mujtahid cannot make Taqlid).</div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+
+                </ul>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    function toggleNode(element) {
+        const li = element.closest('li');
+        if (li) {
+            li.classList.toggle('collapsed');
+        }
+    }
+
+    function toggleAll(expand) {
+        // Target the divs that actually have the 'has-children' class
+        const parentNodes = document.querySelectorAll('.tree .has-children');
+        
+        requestAnimationFrame(() => {
+            parentNodes.forEach(div => {
+                const li = div.closest('li');
+                if (li) {
+                    if (expand) {
+                        li.classList.remove('collapsed');
+                    } else {
+                        // Do not collapse the very top root node
+                        if (!div.classList.contains('node-root')) {
+                            li.classList.add('collapsed');
+                        }
+                    }
+                }
+            });
+        });
+    }
+</script>
+
+</body>
+</html>
